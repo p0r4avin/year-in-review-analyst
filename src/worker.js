@@ -1,4 +1,9 @@
 // Cloudflare Worker: serves the static app and proxies Gemini calls so the API key stays server-side.
+const MAX_BODY_BYTES = 500000;
+const MAX_ATTEMPTS = 3;
+const RETRY_STATUSES = [429, 500, 503];
+const DEFAULT_RETRY_BASE_MS = 800;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -11,13 +16,13 @@ export default {
         });
       // Enforce a 500,000-byte request body limit using both Content-Length and actual byte count.
       const contentLength = Number(request.headers.get("content-length"));
-      if (Number.isFinite(contentLength) && contentLength > 500000) {
+      if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
         return new Response("Request body too large (maximum 500,000 bytes).", {
           status: 413,
         });
       }
       const rawBody = await request.arrayBuffer();
-      if (rawBody.byteLength > 500000) {
+      if (rawBody.byteLength > MAX_BODY_BYTES) {
         return new Response("Request body too large (maximum 500,000 bytes).", {
           status: 413,
         });
@@ -32,14 +37,23 @@ export default {
       const model = allowed.includes(payload.model)
         ? payload.model
         : "gemini-3.5-flash-lite";
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload.body),
-        },
-      );
+      const baseDelay = Number(env.RETRY_BASE_MS ?? DEFAULT_RETRY_BASE_MS);
+
+      // Retry transient Gemini failures (overload / rate limit) with a growing delay.
+      let res;
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload.body),
+          },
+        );
+        if (!RETRY_STATUSES.includes(res.status) || attempt === MAX_ATTEMPTS)
+          break;
+        await new Promise((resolve) => setTimeout(resolve, baseDelay * attempt));
+      }
       return new Response(await res.text(), {
         status: res.status,
         headers: { "Content-Type": "application/json" },

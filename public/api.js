@@ -72,6 +72,11 @@ export async function gemini(
 
   if (!res.ok) {
     const errText = await res.text();
+    if (res.status === 503 || res.status === 429) {
+      throw new Error(
+        "Gemini is busy right now (high demand). Please wait a few seconds and click the button again.",
+      );
+    }
     throw new Error(
       `Gemini API error ${res.status}: ${errText.slice(0, API_ERROR_PREVIEW_LENGTH)}`,
     );
