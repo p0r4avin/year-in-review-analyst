@@ -7,8 +7,8 @@ export default {
       if (!env.GEMINI_API_KEY) return new Response("Server is missing GEMINI_API_KEY", { status: 500 });
       let payload;
       try { payload = await request.json(); } catch (e) { return new Response("Invalid JSON body", { status: 400 }); }
-      const allowed = ["gemini-2.5-flash"];
-      const model = allowed.includes(payload.model) ? payload.model : "gemini-2.5-flash";
+      const allowed = ["gemini-3.5-flash-lite"];
+      const model = allowed.includes(payload.model) ? payload.model : "gemini-3.5-flash-lite";
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
         { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload.body) }

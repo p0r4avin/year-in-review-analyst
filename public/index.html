@@ -1,363 +1,96 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Year-in-Review Analyst</title>
-<style>
-  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --txt:#e8eaf0; --mut:#9aa3b2; --acc:#4ade80; --warn:#fbbf24; --bad:#f87171; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
-  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
-  header h1 { font-size:20px; margin:0; color:var(--acc); }
-  header .key { margin-left:auto; display:flex; gap:8px; align-items:center; }
-  input, textarea, button, select { font:inherit; color:var(--txt); background:#10131a; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
-  button { cursor:pointer; background:var(--acc); color:#06210f; border:none; font-weight:600; }
-  button.sec { background:#232834; color:var(--txt); border:1px solid var(--line); font-weight:500; }
-  button:disabled { opacity:.5; cursor:wait; }
-  main { max-width:1100px; margin:0 auto; padding:20px; display:grid; gap:20px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
-  .card h2 { margin:0 0 6px; font-size:16px; }
-  .hint { color:var(--mut); font-size:13px; margin:0 0 10px; }
-  textarea { width:100%; min-height:180px; resize:vertical; }
-  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
-  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
-  .tab { background:#232834; color:var(--txt); border:1px solid var(--line); font-weight:500; }
-  .tab.on { background:var(--acc); color:#06210f; border-color:var(--acc); }
-  .ins { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; background:#10131a; }
-  .ins h3 { margin:0 0 4px; font-size:15px; }
-  .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--mut); margin-right:6px; }
-  .tag.high { color:var(--acc); border-color:var(--acc); }
-  .tag.medium { color:var(--warn); border-color:var(--warn); }
-  .tag.low { color:var(--bad); border-color:var(--bad); }
-  .ev { font-size:13px; color:var(--mut); border-left:3px solid var(--line); padding-left:10px; margin:6px 0; white-space:pre-wrap; }
-  .thin { color:var(--warn); font-size:13px; }
-  #chatlog { max-height:340px; overflow:auto; display:grid; gap:8px; margin-bottom:10px; }
-  .msg { padding:10px 12px; border-radius:10px; white-space:pre-wrap; font-size:14px; line-height:1.5; }
-  .msg.u { background:#232834; justify-self:end; max-width:85%; }
-  .msg.a { background:#10131a; border:1px solid var(--line); max-width:95%; }
-  .out { white-space:pre-wrap; line-height:1.6; font-size:14px; background:#10131a; border:1px solid var(--line); border-radius:10px; padding:14px; }
-  .status { color:var(--mut); font-size:13px; }
-  .err { color:var(--bad); font-size:13px; }
-  .month { display:flex; align-items:center; gap:8px; font-size:13px; margin:4px 0; }
-  .bar { height:10px; border-radius:5px; background:var(--acc); }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Year-in-Review Analyst</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header>
-  <h1>Year-in-Review Analyst</h1>
-  <span class="status">Turn your year into honest, evidence-backed reflection.</span>
-  <div class="key">
-    <input id="apiKey" type="password" placeholder="Optional: your own Gemini key" size="22">
-    <button class="sec" id="saveKey">Save</button>
-  </div>
-</header>
-
-<main>
-  <!-- 1. INPUT -->
-  <section class="card">
-    <h2>1. Bring your year</h2>
-    <p class="hint">Paste or upload journal notes, calendar exports, expense/activity CSVs, project logs or retrospectives. Any line containing <b>[private]</b> is kept out of the shareable story.</p>
-    <textarea id="data" placeholder="Paste your data here..."></textarea>
-    <div class="row">
-      <input type="file" id="file" accept=".txt,.csv,.json,.md,.ics" multiple>
-      <button class="sec" id="sample">Load sample data</button>
-      <span class="status" id="dataInfo"></span>
+  <header>
+    <h1>Year-in-Review Analyst</h1>
+    <p class="status tagline">Turn your year into honest, evidence-backed reflection.</p>
+    <div class="key">
+      <label for="apiKey" class="sr-only">Optional Gemini API key</label>
+      <input id="apiKey" type="password" placeholder="Optional: your own Gemini key" size="22" autocomplete="off">
+      <button type="button" class="sec" id="saveKey" aria-label="Save Gemini API key">Save</button>
     </div>
-    <div class="row">
-      <input id="privTopics" style="flex:1;min-width:240px" placeholder="Private topics to never share (comma separated), e.g. salary, breakup, health">
-    </div>
-    <div class="row">
-      <button id="analyze">Analyze my year</button>
-      <span class="status" id="aStatus"></span>
-    </div>
-    <div class="err" id="aErr"></div>
-  </section>
+  </header>
 
-  <!-- 2. INSIGHTS -->
-  <section class="card" id="insCard" hidden>
-    <h2>2. Insights</h2>
-    <p class="hint">Every insight cites evidence from your data and states how strong that evidence is.</p>
-    <div class="tabs" id="insTabs"></div>
-    <div id="insBody"></div>
-    <div id="monthly"></div>
-  </section>
+  <main>
+    <!-- 1. INPUT -->
+    <section class="card" aria-labelledby="inputHeading">
+      <h2 id="inputHeading">1. Bring your year</h2>
+      <p class="hint">Paste or upload journal notes, calendar exports, expense/activity CSVs, project logs or retrospectives. Any line containing <b>[private]</b> is kept out of the shareable story.</p>
 
-  <!-- 3. CHAT -->
-  <section class="card" id="chatCard" hidden>
-    <h2>3. Ask or challenge</h2>
-    <p class="hint">Try: "Which months drained me most, and why?" or "I disagree, that dip was travel, not burnout."</p>
-    <div id="chatlog"></div>
-    <div class="row">
-      <input id="chatIn" style="flex:1;min-width:240px" placeholder="Ask anything about your year...">
-      <button id="chatSend">Send</button>
-    </div>
-    <div class="err" id="cErr"></div>
-  </section>
+      <div class="field">
+        <label for="data" class="field-label">Your year's notes and logs</label>
+        <textarea id="data" placeholder="Paste your data here..."></textarea>
+      </div>
 
-  <!-- 4. PLAN + STORY -->
-  <section class="card" id="outCard" hidden>
-    <h2>4. Plan and story</h2>
-    <p class="hint">The plan uses all findings (including your chat corrections). The story leaves out private lines and topics.</p>
-    <div class="row">
-      <button id="planBtn">Build plan for next year</button>
-      <button id="storyBtn">Write shareable story</button>
-      <button class="sec" id="copyBtn">Copy output</button>
-      <span class="status" id="oStatus"></span>
-    </div>
-    <div class="err" id="oErr"></div>
-    <h2 style="margin-top:14px">Plan</h2>
-    <div class="out" id="planOut">Not generated yet.</div>
-    <h2 style="margin-top:14px">Story</h2>
-    <div class="out" id="storyOut">Not generated yet.</div>
-  </section>
-</main>
+      <div class="row">
+        <div class="field-inline">
+          <label for="file" class="field-label">Upload files</label>
+          <input type="file" id="file" accept=".txt,.csv,.json,.md,.ics" multiple>
+        </div>
+        <button type="button" class="sec" id="sample" aria-label="Load sample year-in-review data">Load sample data</button>
+        <span class="status" id="dataInfo" role="status" aria-live="polite"></span>
+      </div>
 
-<script>
-// ---------- State ----------
-const MODEL = "gemini-2.5-flash";
-const state = { data: "", analysis: null, chat: [], activeTab: 0 };
-const $ = id => document.getElementById(id);
+      <div class="field row-gap">
+        <label for="privTopics" class="field-label">Private topics to never share (comma separated)</label>
+        <input id="privTopics" type="text" placeholder="Private topics to never share (comma separated), e.g. salary, breakup, health">
+      </div>
 
-// ---------- API key ----------
-$("apiKey").value = localStorage.getItem("gkey") || "";
-$("saveKey").onclick = () => { localStorage.setItem("gkey", $("apiKey").value.trim()); $("saveKey").textContent = "Saved"; setTimeout(() => $("saveKey").textContent = "Save", 1200); };
+      <div class="row">
+        <button type="button" id="analyze" aria-label="Analyze my year">Analyze my year</button>
+        <span class="status" id="aStatus" role="status" aria-live="polite"></span>
+      </div>
+      <div class="err" id="aErr" role="alert" aria-live="assertive"></div>
+    </section>
 
-// ---------- Gemini call ----------
-async function gemini(prompt, { json = false, system = "", history = [] } = {}) {
-  const key = $("apiKey").value.trim();
-  const contents = [...history, { role: "user", parts: [{ text: prompt }] }];
-  const body = { contents, generationConfig: { temperature: 0.4 } };
-  if (system) body.systemInstruction = { parts: [{ text: system }] };
-  if (json) body.generationConfig.responseMimeType = "application/json";
-  // With a personal key: call Gemini directly. Without one: use the server-side proxy (/api/gemini) that holds the key.
-  const res = key
-    ? await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(key)}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-    : await fetch("/api/gemini", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: MODEL, body }) });
-  if (!res.ok) { const t = await res.text(); throw new Error("Gemini API error " + res.status + ": " + t.slice(0, 300)); }
-  const j = await res.json();
-  const text = j.candidates?.[0]?.content?.parts?.map(p => p.text).join("") || "";
-  if (!text) throw new Error("Empty response from Gemini. Try again.");
-  return text;
-}
+    <!-- 2. INSIGHTS -->
+    <section class="card" id="insCard" aria-labelledby="insightsHeading" hidden>
+      <h2 id="insightsHeading">2. Insights</h2>
+      <p class="hint">Every insight cites evidence from your data and states how strong that evidence is.</p>
+      <div class="tabs" id="insTabs" role="tablist" aria-label="Insight categories"></div>
+      <div id="insBody" role="tabpanel" tabindex="0"></div>
+      <div id="monthly"></div>
+    </section>
 
-// ---------- Data input ----------
-$("file").onchange = async e => {
-  let add = "";
-  for (const f of e.target.files) add += `\n\n=== FILE: ${f.name} ===\n` + await f.text();
-  $("data").value = ($("data").value + add).trim();
-  updateInfo();
-};
-$("data").oninput = updateInfo;
-function updateInfo() {
-  const n = $("data").value.length;
-  $("dataInfo").textContent = n ? `${n.toLocaleString()} characters loaded` : "";
-}
-$("sample").onclick = () => {
-  $("data").value = `2026-01-05 Journal: Started the year energized. New goal: ship the mobile app by June. Gym 4x this week.
-2026-01-28 Journal: Team standup moved to 8am, already tired. Skipped gym twice.
-2026-02-14 Expense: Dinner 2400 INR. [private] Fight with partner about money, felt awful.
-2026-02-20 Retro: Sprint 4 missed deadline by 6 days. Cause: unclear requirements and 3 context switches.
-2026-03-03 Journal: Slept 5 hours for a week. Working until midnight to fix payment bug.
-2026-03-18 Calendar: 31 meetings this week, only 6h of focus time.
-2026-04-09 Journal: Burnout creeping in. Zero gym days in March. Ordered food 19 times.
-2026-04-22 Expense: Swiggy 14 orders, 8200 INR. Gym membership unused.
-2026-05-11 Journal: Took 5 days off, hiked in the hills. Felt like myself again.
-2026-05-30 Retro: Mobile app beta shipped 3 weeks late but users liked it. Got first 200 signups.
-2026-06-15 Journal: Launched v1. Proud moment. Team celebrated together.
-2026-07-02 Journal: Post-launch slump. No clear goal. Scrolling a lot.
-2026-07-25 Calendar: Only 9 meetings this month, lots of free time but low output.
-2026-08-14 Journal: Started mentoring two juniors. Surprisingly energizing.
-2026-09-08 Retro: Feature velocity up 40% after we cut standups to 3x a week.
-2026-09-21 Journal: Gym back to 3x weekly. Sleep 7h average.
-2026-10-10 Expense: Online course 6000 INR. Learning system design.
-2026-10-29 Journal: [private] Got a competing job offer for 40% more salary. Torn.
-2026-11-12 Journal: Best month for focus. Deep work mornings, meetings only after 2pm.
-2026-12-01 Retro: Hit 5,000 users. Biggest lesson: protect focus time and say no earlier.`;
-  updateInfo();
-};
+    <!-- 3. CHAT -->
+    <section class="card" id="chatCard" aria-labelledby="chatHeading" hidden>
+      <h2 id="chatHeading">3. Ask or challenge</h2>
+      <p class="hint">Try: "Which months drained me most, and why?" or "I disagree, that dip was travel, not burnout."</p>
+      <div id="chatlog" role="log" aria-live="polite" aria-label="Conversation history"></div>
+      <div class="field">
+        <label for="chatIn" class="field-label">Your question or challenge</label>
+        <div class="row">
+          <input id="chatIn" type="text" placeholder="Ask anything about your year...">
+          <button type="button" id="chatSend" aria-label="Send chat message">Send</button>
+        </div>
+      </div>
+      <div class="err" id="cErr" role="alert" aria-live="assertive"></div>
+    </section>
 
-// ---------- Helpers ----------
-function privateTopics() { return $("privTopics").value.split(",").map(s => s.trim()).filter(Boolean); }
-function publicData() {
-  // Remove lines tagged [private] and lines that mention a private topic
-  const topics = privateTopics().map(t => t.toLowerCase());
-  return state.data.split("\n").filter(l => {
-    if (/\[private\]/i.test(l)) return false;
-    const low = l.toLowerCase();
-    return !topics.some(t => low.includes(t));
-  }).join("\n");
-}
-function clip(s, n = 60000) { return s.length > n ? s.slice(0, n) + "\n[...truncated for length]" : s; }
-function safeJSON(t) {
-  try { return JSON.parse(t); } catch (e) {
-    const m = t.match(/\{[\s\S]*\}/);
-    if (m) return JSON.parse(m[0]);
-    throw new Error("Could not parse model output as JSON. Click Analyze again.");
-  }
-}
-function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+    <!-- 4. PLAN + STORY -->
+    <section class="card" id="outCard" aria-labelledby="outHeading" hidden>
+      <h2 id="outHeading">4. Plan and story</h2>
+      <p class="hint">The plan uses all findings (including your chat corrections). The story leaves out private lines and topics.</p>
+      <div class="row">
+        <button type="button" id="planBtn" aria-label="Build plan for next year">Build plan for next year</button>
+        <button type="button" id="storyBtn" aria-label="Write shareable story">Write shareable story</button>
+        <button type="button" class="sec" id="copyBtn" aria-label="Copy plan and story output">Copy output</button>
+        <span class="status" id="oStatus" role="status" aria-live="polite"></span>
+      </div>
+      <div class="err" id="oErr" role="alert" aria-live="assertive"></div>
+      <h3 class="subhead">Plan</h3>
+      <div class="out" id="planOut">Not generated yet.</div>
+      <h3 class="subhead">Story</h3>
+      <div class="out" id="storyOut">Not generated yet.</div>
+    </section>
+  </main>
 
-const SYSTEM = `You are an honest, rigorous Year-in-Review analyst. Rules:
-1. Every claim must be tied to specific evidence quoted or closely paraphrased from the user's data, with its date or source when available.
-2. If evidence is thin, ambiguous or only one data point, say so plainly and lower the confidence. Never invent facts, numbers or events.
-3. Separate what the data shows from your interpretation.
-4. Be warm but direct. Do not flatter. Point out blind spots.
-5. If the user challenges a conclusion, reconsider honestly: concede when they are right, hold your ground with evidence when they are not.`;
-
-// ---------- Analyze ----------
-$("analyze").onclick = async () => {
-  state.data = $("data").value.trim();
-  $("aErr").textContent = "";
-  if (state.data.length < 50) { $("aErr").textContent = "Please add more data (at least a few entries)."; return; }
-  $("analyze").disabled = true; $("aStatus").textContent = "Analyzing...";
-  try {
-    const prompt = `Analyze the following data from a person's or team's year. Return ONLY JSON in this exact shape:
-{
- "summary": "3-4 sentence honest overview",
- "data_quality": "what kinds of data were provided and how complete the year coverage is",
- "categories": [
-  {"name": "Patterns" | "Turning points" | "Drains and energizers" | "Blind spots",
-   "items": [
-    {"title": "short title",
-     "insight": "the insight, 2-3 sentences",
-     "evidence": ["specific quote or detail with date", "..."],
-     "confidence": "high" | "medium" | "low",
-     "evidence_note": "plain admission if evidence is thin, else empty string"}
-   ]}
- ],
- "monthly": [{"month": "Jan", "energy_score": 1-10 or null, "reason": "one line grounded in data, or 'no data'"}]
-}
-Use exactly these four categories. 2-4 items each. For months with no data use null energy_score.
-DATA:
-${clip(state.data)}`;
-    const out = await gemini(prompt, { json: true, system: SYSTEM });
-    state.analysis = safeJSON(out);
-    state.chat = [];
-    $("chatlog").innerHTML = "";
-    renderInsights();
-    ["insCard", "chatCard", "outCard"].forEach(id => $(id).hidden = false);
-    $("insCard").scrollIntoView({ behavior: "smooth" });
-    $("aStatus").textContent = "Done.";
-  } catch (e) { $("aErr").textContent = e.message; $("aStatus").textContent = ""; }
-  $("analyze").disabled = false;
-};
-
-// ---------- Render insights ----------
-function renderInsights() {
-  const a = state.analysis, cats = a.categories || [];
-  $("insTabs").innerHTML = "";
-  const tabs = [{ name: "Overview" }, ...cats];
-  tabs.forEach((c, i) => {
-    const b = document.createElement("button");
-    b.className = "tab" + (i === state.activeTab ? " on" : "");
-    b.textContent = c.name;
-    b.onclick = () => { state.activeTab = i; renderInsights(); };
-    $("insTabs").appendChild(b);
-  });
-  if (state.activeTab === 0) {
-    $("insBody").innerHTML = `<div class="ins"><h3>Summary</h3><div>${esc(a.summary)}</div></div>
-      <div class="ins"><h3>Data coverage</h3><div class="ev">${esc(a.data_quality)}</div></div>`;
-  } else {
-    const c = cats[state.activeTab - 1];
-    $("insBody").innerHTML = (c.items || []).map(it => `
-      <div class="ins">
-        <h3>${esc(it.title)}</h3>
-        <span class="tag ${esc(it.confidence)}">confidence: ${esc(it.confidence)}</span>
-        <div style="margin:8px 0">${esc(it.insight)}</div>
-        ${(it.evidence || []).map(e => `<div class="ev">${esc(e)}</div>`).join("")}
-        ${it.evidence_note ? `<div class="thin">Note: ${esc(it.evidence_note)}</div>` : ""}
-      </div>`).join("");
-  }
-  const m = a.monthly || [];
-  $("monthly").innerHTML = m.length ? `<h2 style="margin-top:16px">Energy by month</h2>` + m.map(x => `
-    <div class="month"><span style="width:36px">${esc(x.month)}</span>
-    ${x.energy_score == null ? `<span class="status">no data</span>` : `<div class="bar" style="width:${Number(x.energy_score) * 22}px"></div><b>${esc(x.energy_score)}</b>`}
-    <span class="status">${esc(x.reason)}</span></div>`).join("") : "";
-}
-
-// ---------- Chat ----------
-function addMsg(role, text) {
-  const d = document.createElement("div");
-  d.className = "msg " + (role === "u" ? "u" : "a");
-  d.textContent = text;
-  $("chatlog").appendChild(d);
-  $("chatlog").scrollTop = 1e9;
-}
-async function sendChat() {
-  const q = $("chatIn").value.trim();
-  if (!q || !state.analysis) return;
-  $("chatIn").value = ""; $("cErr").textContent = "";
-  addMsg("u", q); $("chatSend").disabled = true;
-  try {
-    const ctx = `USER DATA:\n${clip(state.data, 40000)}\n\nCURRENT ANALYSIS (JSON):\n${JSON.stringify(state.analysis)}\n\nAnswer the user's question using only this data. Cite dates/entries as evidence. If evidence is thin, say so. If they challenge a conclusion, reassess honestly and state clearly whether your conclusion changes.`;
-    const history = [{ role: "user", parts: [{ text: ctx }] }, { role: "model", parts: [{ text: "Understood. Ask me anything about the year." }] }, ...state.chat];
-    const ans = await gemini(q, { system: SYSTEM, history });
-    state.chat.push({ role: "user", parts: [{ text: q }] }, { role: "model", parts: [{ text: ans }] });
-    addMsg("a", ans);
-  } catch (e) { $("cErr").textContent = e.message; }
-  $("chatSend").disabled = false;
-}
-$("chatSend").onclick = sendChat;
-$("chatIn").onkeydown = e => { if (e.key === "Enter") sendChat(); };
-
-// ---------- Plan ----------
-$("planBtn").onclick = async () => {
-  $("oErr").textContent = ""; $("planBtn").disabled = true; $("oStatus").textContent = "Building plan...";
-  try {
-    const corrections = state.chat.filter(m => m.role === "user").map(m => m.parts[0].text).join("\n- ");
-    const prompt = `Using the analysis and data below, write a realistic plan for the year ahead.
-Structure:
-1. Top 3 priorities (each tied to a specific finding and its evidence)
-2. Habits to keep / start / stop (concrete, measurable)
-3. Quarter-by-quarter roadmap (Q1-Q4), with 2-3 actions each
-4. Risks and early warning signs (based on past drains)
-5. A monthly check-in question to ask yourself
-Be realistic about capacity: do not stack more than the evidence suggests the person can handle. Flag where the plan rests on thin evidence.
-Plain text, no markdown symbols like ** or #. Use simple numbering and dashes.
-USER CORRECTIONS DURING CHAT (honor these):
-- ${corrections || "none"}
-ANALYSIS:
-${JSON.stringify(state.analysis)}
-DATA:
-${clip(state.data, 30000)}`;
-    $("planOut").textContent = await gemini(prompt, { system: SYSTEM });
-    $("oStatus").textContent = "Plan ready.";
-  } catch (e) { $("oErr").textContent = e.message; $("oStatus").textContent = ""; }
-  $("planBtn").disabled = false;
-};
-
-// ---------- Story (privacy-safe) ----------
-$("storyBtn").onclick = async () => {
-  $("oErr").textContent = ""; $("storyBtn").disabled = true; $("oStatus").textContent = "Writing story...";
-  try {
-    const topics = privateTopics();
-    const safeData = publicData();
-    // Only the safe data goes in. Analysis is regenerated from safe data so private details cannot leak through it.
-    const prompt = `Write a shareable "year in review" story (350-500 words) in first person, warm, honest and specific, with a short title, a beginning, a turning point and a closing look ahead.
-Use ONLY the data below. Do not invent facts. Do not mention or hint at these private topics: ${topics.length ? topics.join(", ") : "none listed"}.
-Plain text only, no markdown symbols.
-DATA (private entries already removed):
-${clip(safeData, 40000)}`;
-    let story = await gemini(prompt, { system: SYSTEM });
-    // Safety net: if a private topic leaked, regenerate once with a stricter instruction
-    const leaked = topics.filter(t => story.toLowerCase().includes(t.toLowerCase()));
-    if (leaked.length) {
-      story = await gemini(prompt + `\nIMPORTANT: your last draft mentioned these forbidden words: ${leaked.join(", ")}. Rewrite without them or any hint of them.`, { system: SYSTEM });
-    }
-    const still = topics.filter(t => story.toLowerCase().includes(t.toLowerCase()));
-    $("storyOut").textContent = story;
-    $("oStatus").textContent = still.length ? "Warning: story may still mention " + still.join(", ") + ". Please review before sharing." : "Story ready. Private content excluded.";
-  } catch (e) { $("oErr").textContent = e.message; $("oStatus").textContent = ""; }
-  $("storyBtn").disabled = false;
-};
-
-$("copyBtn").onclick = () => {
-  navigator.clipboard.writeText("PLAN\n" + $("planOut").textContent + "\n\nSTORY\n" + $("storyOut").textContent);
-  $("oStatus").textContent = "Copied.";
-};
-</script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
