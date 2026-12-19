@@ -142,7 +142,10 @@ ${clip(state.data)}`;
       $(id).hidden = false;
     });
     $("insCard").scrollIntoView({ behavior: "smooth" });
-    $("aStatus").textContent = "Done.";
+    $("aStatus").textContent =
+      state.data.length > 60000
+        ? "Only the first 60,000 characters were analyzed."
+        : "Done.";
   } catch (e) {
     $("aErr").textContent = e.message;
     $("aStatus").textContent = "";
@@ -245,7 +248,10 @@ async function sendChat() {
       { role: "model", parts: [{ text: "Understood. Ask me anything about the year." }] },
       ...state.chat
     ];
-    const ans = await gemini(q, { system: SYSTEM, history });
+    const ans = await gemini(q, {
+      system: `${SYSTEM}\n6. Answer in plain text only. Do not use markdown symbols such as #, *, or **.`,
+      history
+    });
     state.chat.push({ role: "user", parts: [{ text: q }] }, { role: "model", parts: [{ text: ans }] });
     addMsg("a", ans);
   } catch (e) {
@@ -274,6 +280,7 @@ Structure:
 4. Risks and early warning signs (based on past drains)
 5. A monthly check-in question to ask yourself
 Be realistic about capacity: do not stack more than the evidence suggests the person can handle. Flag where the plan rests on thin evidence.
+Targets must be realistic and achievable, avoid absolute rules like 'zero' or 'never'.
 Plain text, no markdown symbols like ** or #. Use simple numbering and dashes.
 USER CORRECTIONS DURING CHAT (honor these):
 - ${corrections || "none"}
@@ -325,9 +332,9 @@ ${clip(safeData, 40000)}`;
 $("copyBtn").onclick = async () => {
   $("oErr").textContent = "";
   try {
-    await navigator.clipboard.writeText("PLAN\n" + $("planOut").textContent + "\n\nSTORY\n" + $("storyOut").textContent);
-    $("oStatus").textContent = "Copied.";
+    await navigator.clipboard.writeText($("storyOut").textContent);
+    $("oStatus").textContent = "Story copied";
   } catch {
-    $("oErr").textContent = "Could not copy output to clipboard.";
+    $("oErr").textContent = "Could not copy story to clipboard.";
   }
 };

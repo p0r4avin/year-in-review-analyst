@@ -3,15 +3,36 @@
 A GenAI assistant (Google Gemini) that turns a person's or team's year into honest, evidence-backed reflection.
 
 ## Features
-- Upload or paste journal notes, calendar exports, CSVs, project logs, retrospectives
-- Insights in four groups (patterns, turning points, drains/energizers, blind spots), each with quoted evidence, a confidence level and a plain admission when evidence is thin
+- Upload or paste journal notes, calendar exports, CSVs, project logs, and retrospectives
+- Insights in four groups (Patterns, Turning points, Drains and energizers, Blind spots), each with quoted evidence, a confidence level, and a plain admission when evidence is thin
 - Monthly energy view
-- Chat: ask anything about the year, or challenge the conclusions
-- Realistic plan for the year ahead (uses your chat corrections)
-- Shareable story that leaves out anything marked `[private]` or listed as a private topic
+- Chat: ask anything about the year or challenge the conclusions
+- Realistic plan for the year ahead (incorporates your chat corrections)
+- Privacy-safe shareable story that excludes any line tagged `[private]` and any listed private topics
 
 ## Stack
-Single-page HTML/JS app on Cloudflare Pages. A Pages Function (`functions/api/gemini.js`) proxies Gemini calls so the API key never reaches the browser.
+- **Static frontend (`public/`)**: HTML, CSS, and modular JavaScript (`index.html`, `styles.css`, `app.js`, `lib.js`)
+- **Cloudflare Worker (`src/worker.js`)**: Serves static assets from `public/` and proxies `POST /api/gemini` requests to Google Gemini so the server-side API key never reaches the browser
+- **Configuration (`wrangler.jsonc`)**: Configures the Worker entry point (`src/worker.js`) and static assets binding (`./public`)
 
-## Run
-Set the `GEMINI_API_KEY` environment variable in Cloudflare Pages, then deploy. Users can also paste their own Gemini key in the page header.
+## Run locally
+1. Create a `.dev.vars` file in the project root with your Gemini API key:
+   ```
+   GEMINI_API_KEY=your_gemini_api_key_here
+   ```
+   (Users can also optionally paste their own Gemini API key in the page header.)
+2. Start the local Worker dev server:
+   ```
+   npm run dev
+   ```
+
+## Test
+Run the Node unit test suite (`tests/lib.test.js`) with:
+```
+npm test
+```
+
+## How to try it
+1. Open the app in your browser.
+2. Click **Load sample data**.
+3. Click **Analyze my year**.
