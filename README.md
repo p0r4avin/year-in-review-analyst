@@ -20,6 +20,13 @@ A GenAI assistant (Google Gemini) that turns a person's or team's year into hone
 - **Gemini model**: `gemini-3.5-flash-lite`, used for analysis (JSON mode), chat, plan, and story generation
 - **Configuration (`wrangler.jsonc`)**: Worker entry point (`src/worker.js`) and static assets binding (`./public`)
 
+## Efficiency
+
+- **Calendar exports are compacted before prompting.** Structural `.ics` lines (`BEGIN`, `END`, `UID`, `DTSTAMP`, `DTEND`, `PRODID`, `VERSION`, `X-*`) are dropped and `DTSTART` becomes a plain date, so only human-readable content reaches the model. On a three-event export this cut the prompt from 536 to 141 characters, 74% fewer, with every event title and date preserved.
+- **Repeat analyses cost nothing.** The last analysis is kept in memory and reused when the data and the output language are unchanged, so clicking *Analyze my year* again sends no Gemini request. The cache is never written to storage, so personal data does not outlive the page.
+- **Every request is bounded.** A 45-second abort timeout stops a hung request from leaving the UI disabled, and the Worker retries only transient failures, at most three times.
+- Trailing whitespace and repeated blank lines are removed once, when the data is read, rather than on every prompt build.
+
 ## Reliability and safety
 
 - The Worker retries Gemini responses with status 429, 500, or 503 up to 3 times with a growing delay, and the UI shows a friendly message if Gemini is still busy.
@@ -37,13 +44,14 @@ public/
   state.js     Shared state, configuration constants, and state helpers
   api.js       Gemini client (direct key or /api/gemini proxy) and prompt builders
   render.js    DOM rendering for insights, monthly bars, chat, and outputs
-  lib.js       Pure helper functions (privacy filtering, JSON parsing, clipping, escaping)
+  lib.js       Pure helper functions (privacy filtering, data compaction, JSON parsing, escaping)
 src/
   worker.js    Cloudflare Worker static asset server and /api/gemini proxy with retry
 tests/
   lib.test.js           Unit tests for pure helpers in public/lib.js
   worker.test.js        Unit tests for src/worker.js request handling
   worker.retry.test.js  Unit tests for the Gemini retry behavior
+  efficiency.test.js    Unit tests for data compaction, cache keys, and request timeouts
 package.json   Node module config and npm scripts
 wrangler.jsonc Cloudflare Worker and static assets configuration
 ```

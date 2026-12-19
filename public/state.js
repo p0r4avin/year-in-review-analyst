@@ -1,4 +1,4 @@
-import { OUTPUT_LANGUAGES } from "./lib.js";
+import { OUTPUT_LANGUAGES, compactData } from "./lib.js";
 
 /** Gemini model identifier used for all client requests. */
 export const MODEL = "gemini-3.5-flash-lite";
@@ -21,6 +21,9 @@ export const API_KEY_STORAGE_KEY = "gkey";
 
 /** Duration in milliseconds to display the "Saved" confirmation on the API key button. */
 export const KEY_SAVE_FEEDBACK_MS = 1200;
+
+/** Milliseconds to wait for a Gemini response before aborting the request. */
+export const REQUEST_TIMEOUT_MS = 45000;
 
 /** Minimum character length required before running analysis. */
 export const MIN_DATA_LENGTH = 50;
@@ -88,7 +91,7 @@ export function $(id) {
  * @returns {string} Stored trimmed data string.
  */
 export function setData(rawData) {
-  state.data = String(rawData ?? "").trim();
+  state.data = compactData(String(rawData ?? "").trim());
   return state.data;
 }
 

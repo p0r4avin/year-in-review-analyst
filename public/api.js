@@ -5,6 +5,7 @@ import {
   GEMINI_TEMPERATURE,
   MODEL,
   PROXY_API_PATH,
+  REQUEST_TIMEOUT_MS,
 } from "./state.js";
 import {
   OUTPUT_LANGUAGES,
@@ -54,21 +55,39 @@ export async function gemini(
   if (system) body.systemInstruction = { parts: [{ text: system }] };
   if (json) body.generationConfig.responseMimeType = "application/json";
 
+  // Abort the request if Gemini does not answer in time, so the UI never hangs.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   // With a personal key: call Gemini directly. Without one: use the server-side proxy (/api/gemini) that holds the key.
-  const res = key
-    ? await fetch(
-        `${GEMINI_API_BASE_URL}/${MODEL}:generateContent?key=${encodeURIComponent(key)}`,
-        {
+  let res;
+  try {
+    res = key
+      ? await fetch(
+          `${GEMINI_API_BASE_URL}/${MODEL}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+          },
+        )
+      : await fetch(PROXY_API_PATH, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        },
-      )
-    : await fetch(PROXY_API_PATH, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: MODEL, body }),
-      });
+          body: JSON.stringify({ model: MODEL, body }),
+          signal: controller.signal,
+        });
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new Error(
+        "Gemini took too long to respond. Please try again in a moment.",
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!res.ok) {
     const errText = await res.text();

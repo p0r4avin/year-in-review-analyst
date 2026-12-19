@@ -39,12 +39,33 @@ import {
   updateDataInfo,
 } from "./render.js";
 import {
+  cacheKey,
   findLeakedTopics,
   hasGeneratedText,
   privateTopics,
   publicData,
   safeJSON,
 } from "./lib.js";
+
+/**
+ * In-memory cache of the last analysis, so clicking Analyze again on unchanged
+ * input costs no Gemini request. It is never written to storage, so personal
+ * data does not outlive the page.
+ * @type {{ key: string, result: Object | null }}
+ */
+const analysisCache = { key: "", result: null };
+
+/**
+ * Show an analysis result: store it, reset the chat, and reveal the result cards.
+ * @param {Object} analysis - Parsed analysis JSON object.
+ * @returns {void}
+ */
+function showAnalysis(analysis) {
+  setAnalysis(analysis);
+  clearChatLog();
+  renderInsights();
+  revealResultSections();
+}
 
 /**
  * Read the current trimmed API key from the header input.
@@ -179,6 +200,7 @@ $("clearData").onclick = () => {
   updateDataInfo();
   setStatus("dataInfo", "Cleared.");
 };
+
 $("sample").onclick = () => {
   $("data").value = SAMPLE_DATA;
   updateDataInfo();
@@ -201,16 +223,23 @@ $("analyze").onclick = async () => {
       pendingMessage: "Analyzing...",
     },
     async () => {
+      const key = cacheKey(state.data, state.outputLanguage);
+      if (analysisCache.result && analysisCache.key === key) {
+        showAnalysis(analysisCache.result);
+        setStatus("aStatus", "Unchanged data: reused the previous analysis.");
+        return;
+      }
+
       const prompt = buildAnalyzePrompt(state.data, state.outputLanguage);
       const out = await gemini(prompt, {
         json: true,
         system: SYSTEM_PROMPT,
         apiKey: getApiKey(),
       });
-      setAnalysis(safeJSON(out));
-      clearChatLog();
-      renderInsights();
-      revealResultSections();
+      const analysis = safeJSON(out);
+      analysisCache.key = key;
+      analysisCache.result = analysis;
+      showAnalysis(analysis);
       setStatus(
         "aStatus",
         state.data.length > CLIP_LIMITS.ANALYZE

@@ -135,3 +135,45 @@ export function languageInstruction(language = OUTPUT_LANGUAGES.AUTO) {
       return "Write all human-readable output in the same language and script as the user's data. If the data is mixed or unclear, use English.";
   }
 }
+
+/** Calendar (.ics) property names that carry no reflective meaning and are dropped before prompting. */
+const ICS_NOISE = /^(BEGIN|END|VERSION|PRODID|CALSCALE|METHOD|DTSTAMP|DTEND|UID|SEQUENCE|STATUS|TRANSP|CLASS|CREATED|LAST-MODIFIED|PRIORITY|X-[A-Z-]+):/i;
+
+/**
+ * Strip machine-only boilerplate and blank noise so fewer tokens are sent to Gemini.
+ * Calendar structure lines are removed, DTSTART is turned into a plain date, and
+ * runs of blank lines collapse. Every human-readable line is kept verbatim.
+ * @param {string} [text=""] - Raw pasted or uploaded text.
+ * @returns {string} Compacted text with the same meaning.
+ */
+export function compactData(text = "") {
+  const out = [];
+  let blank = false;
+  for (const raw of String(text ?? "").split("\n")) {
+    const line = raw.replace(/\s+$/, "");
+    if (!line.trim()) {
+      if (!blank && out.length) out.push("");
+      blank = true;
+      continue;
+    }
+    blank = false;
+    if (ICS_NOISE.test(line)) continue;
+    const start = line.match(/^DTSTART[^:]*:(\d{4})(\d{2})(\d{2})/i);
+    if (start) {
+      out.push(`${start[1]}-${start[2]}-${start[3]}`);
+      continue;
+    }
+    out.push(line.replace(/^(SUMMARY|DESCRIPTION|LOCATION):/i, "$1: "));
+  }
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out.join("\n");
+}
+
+/**
+ * Build a stable key for a set of request inputs so an identical request can be skipped.
+ * @param {...string} parts - Values that fully determine the request.
+ * @returns {string} Key string safe to compare.
+ */
+export function cacheKey(...parts) {
+  return parts.map((part) => String(part ?? "")).join("\u0000");
+}
