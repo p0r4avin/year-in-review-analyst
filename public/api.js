@@ -60,24 +60,18 @@ export async function gemini(
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   // With a personal key: call Gemini directly. Without one: use the server-side proxy (/api/gemini) that holds the key.
-  let res;
+  const url = key
+    ? `${GEMINI_API_BASE_URL}/${MODEL}:generateContent?key=${encodeURIComponent(key)}`
+    : PROXY_API_PATH;
   try {
-    res = key
-      ? await fetch(
-          `${GEMINI_API_BASE_URL}/${MODEL}:generateContent?key=${encodeURIComponent(key)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-            signal: controller.signal,
-          },
-        )
-      : await fetch(PROXY_API_PATH, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model: MODEL, body }),
-          signal: controller.signal,
-        });
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(key ? body : { model: MODEL, body }),
+      signal: controller.signal,
+    });
+    // Keep the deadline active while the response body is still arriving.
+    return await readResponse(res);
   } catch (err) {
     if (err?.name === "AbortError") {
       throw new Error(
@@ -88,7 +82,9 @@ export async function gemini(
   } finally {
     clearTimeout(timer);
   }
+}
 
+async function readResponse(res) {
   if (!res.ok) {
     const errText = await res.text();
     if (res.status === 503 || res.status === 429) {
@@ -138,6 +134,39 @@ DATA:
 ${clip(data, CLIP_LIMITS.ANALYZE)}`;
 }
 
+// Send repeated field names once. Keep unexpected model output intact.
+const itemFields = ["title", "insight", "evidence", "confidence", "evidence_note"];
+const monthFields = ["month", "energy_score", "reason"];
+const formatted = new WeakMap();
+
+function rows(records, fields) {
+  if (!Array.isArray(records) || !records.every(record =>
+    record && Object.keys(record).length === fields.length &&
+    fields.every(field => Object.hasOwn(record, field))
+  )) return records;
+  return records.map(record => fields.map(field => record[field]));
+}
+
+/** Analysis snapshots are replaced on reanalysis. Never persist them to disk. */
+export function formatAnalysis(analysis) {
+  if (!Array.isArray(analysis?.categories)) return JSON.stringify(analysis);
+  if (formatted.has(analysis)) return formatted.get(analysis);
+  const compact = {
+    ...analysis,
+    categories: analysis.categories.map(category =>
+      Array.isArray(category?.items)
+        ? { ...category, items: rows(category.items, itemFields) }
+        : category
+    ),
+    monthly: rows(analysis.monthly, monthFields),
+  };
+  const original = JSON.stringify(analysis);
+  const table = `Array columns: items=[${itemFields}], monthly=[${monthFields}]\n${JSON.stringify(compact)}`;
+  const result = table.length < original.length ? table : original;
+  formatted.set(analysis, result);
+  return result;
+}
+
 /**
  * Build the conversation history array including the grounded analysis context.
  * @param {string} data - Trimmed year-in-review input data.
@@ -146,7 +175,7 @@ ${clip(data, CLIP_LIMITS.ANALYZE)}`;
  * @returns {Array<Object>} Gemini-formatted conversation history.
  */
 export function buildChatHistory(data, analysis, chatHistory) {
-  const ctx = `USER DATA:\n${clip(data, CLIP_LIMITS.CHAT)}\n\nCURRENT ANALYSIS (JSON):\n${JSON.stringify(analysis)}\n\nAnswer the user's question using only this data. Cite dates/entries as evidence. If evidence is thin, say so. If they challenge a conclusion, reassess honestly and state clearly whether your conclusion changes.`;
+  const ctx = `USER DATA:\n${clip(data, CLIP_LIMITS.CHAT)}\n\nCURRENT ANALYSIS:\n${formatAnalysis(analysis)}\n\nAnswer the user's question using only this data. Cite dates/entries as evidence. If evidence is thin, say so. If they challenge a conclusion, reassess honestly and state clearly whether your conclusion changes.`;
   return [
     { role: "user", parts: [{ text: ctx }] },
     {
@@ -185,7 +214,7 @@ Plain text, no markdown symbols like ** or #. Use simple numbering and dashes.
 USER CORRECTIONS DURING CHAT (honor these):
 - ${corrections || "none"}
 ANALYSIS:
-${JSON.stringify(analysis)}
+${formatAnalysis(analysis)}
 DATA:
 ${clip(data, CLIP_LIMITS.PLAN)}`;
 }

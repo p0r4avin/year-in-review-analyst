@@ -22,6 +22,9 @@ A GenAI assistant (Google Gemini) that turns a person's or team's year into hone
 
 ## Efficiency
 
+- Chat and plan prompts reuse an in-memory representation of the analysis with column names listed once. Source text and conversation history retain their existing limits.
+- Chat blocks overlapping sends and ignores stale replies after reanalysis. The Worker serializes the request once across retries and streams the final response.
+
 - **Calendar exports are compacted before prompting.** Structural `.ics` lines (`BEGIN`, `END`, `UID`, `DTSTAMP`, `DTEND`, `PRODID`, `VERSION`, `X-*`) are dropped and `DTSTART` becomes a plain date, so only human-readable content reaches the model. On a three-event export this cut the prompt from 536 to 141 characters, 74% fewer, with every event title and date preserved.
 - **Repeat analyses cost nothing.** The last analysis is kept in memory and reused when the data and the output language are unchanged, so clicking *Analyze my year* again sends no Gemini request. The cache is never written to storage, so personal data does not outlive the page.
 - **Every request is bounded.** A 45-second abort timeout stops a hung request from leaving the UI disabled, and the Worker retries only transient failures, at most three times.

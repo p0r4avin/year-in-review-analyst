@@ -40,6 +40,7 @@ export default {
       const baseDelay = Number(env.RETRY_BASE_MS ?? DEFAULT_RETRY_BASE_MS);
 
       // Retry transient Gemini failures (overload / rate limit) with a growing delay.
+      const body = JSON.stringify(payload.body);
       let res;
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         res = await fetch(
@@ -47,14 +48,15 @@ export default {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload.body),
+            body,
           },
         );
         if (!RETRY_STATUSES.includes(res.status) || attempt === MAX_ATTEMPTS)
           break;
+        await res.body?.cancel();
         await new Promise((resolve) => setTimeout(resolve, baseDelay * attempt));
       }
-      return new Response(await res.text(), {
+      return new Response(res.body, {
         status: res.status,
         headers: { "Content-Type": "application/json" },
       });

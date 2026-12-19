@@ -134,7 +134,8 @@ async function copyGeneratedOutput({
  */
 async function sendChat() {
   const question = $("chatIn").value.trim();
-  if (!question || !state.analysis) return;
+  if (!question || !state.analysis || $("chatSend").disabled) return;
+  const conversation = state.chat;
 
   $("chatIn").value = "";
   setError("cErr", "");
@@ -148,10 +149,11 @@ async function sendChat() {
       history,
       apiKey: getApiKey(),
     });
+    if (conversation !== state.chat) return;
     appendChatTurn(question, answer);
     addChatMessage("a", answer);
   } catch (err) {
-    setError("cErr", err.message);
+    if (conversation === state.chat) setError("cErr", err.message);
   } finally {
     setBusy("chatSend", false);
   }

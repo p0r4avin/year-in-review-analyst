@@ -65,3 +65,17 @@ describe("worker Gemini retry", () => {
     assert.equal(calls(), 1);
   });
 });
+it("releases discarded responses and forwards identical retry bodies", async () => {
+  const bodies = [];
+  let released = false;
+  globalThis.fetch = async (_, options) => {
+    bodies.push(options.body);
+    return bodies.length === 1
+      ? new Response(new ReadableStream({ cancel() { released = true; } }), { status: 503 })
+      : new Response("ok");
+  };
+  const response = await worker.fetch(makeRequest(), env);
+  assert.equal(released, true);
+  assert.deepEqual(bodies, ['{"contents":[]}', '{"contents":[]}']);
+  assert.equal(await response.text(), "ok");
+});
