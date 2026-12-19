@@ -149,39 +149,36 @@ $("saveKey").onclick = () => {
   showSavedKeyFeedback();
 };
 
-$("file").onchange = async (e) => {
-  let added = "";
-  const names = [...e.target.files].map((f) => f.name).join(", ");
-  for (const file of e.target.files) {
-    added += `\n\n=== FILE: ${file.name} ===\n` + (await file.text());
+/**
+ * Read the selected files and replace the textbox content with their text.
+ * @param {FileList} files - Files chosen in the upload input.
+ * @returns {Promise<void>} Resolves after the textbox and status are updated.
+ */
+async function loadSelectedFiles(files) {
+  const names = [...files].map((file) => file.name).join(", ");
+  let combined = "";
+  for (const file of files) {
+    combined += `\n\n=== FILE: ${file.name} ===\n` + (await file.text());
   }
-  // Replace (not append) so only the newly uploaded data is analyzed.
-  $("data").value = added.trim();
-  // Runs after updateDataInfo() below, so the file note is not overwritten.
-  queueMicrotask(() => {
-    $("dataInfo").textContent = `Loaded: ${names} (${$("data").value.length.toLocaleString()} characters)`;
-  });
+  $("data").value = combined.trim();
   updateDataInfo();
-};
+  setStatus(
+    "dataInfo",
+    `Loaded: ${names} (${$("data").value.length.toLocaleString()} characters)`,
+  );
+}
+
+$("file").onchange = (e) => loadSelectedFiles(e.target.files);
 
 $("data").oninput = updateDataInfo;
 $("data").autocomplete = "off";
 
-// Clear button: empties the textbox and the chosen file.
-const clearBtn = document.createElement("button");
-clearBtn.type = "button";
-clearBtn.className = "sec";
-clearBtn.id = "clearData";
-clearBtn.textContent = "Clear";
-clearBtn.setAttribute("aria-label", "Clear all entered data");
-$("sample").after(clearBtn);
-clearBtn.onclick = () => {
+$("clearData").onclick = () => {
   $("data").value = "";
   $("file").value = "";
   updateDataInfo();
-  $("dataInfo").textContent = "Cleared.";
+  setStatus("dataInfo", "Cleared.");
 };
-
 $("sample").onclick = () => {
   $("data").value = SAMPLE_DATA;
   updateDataInfo();

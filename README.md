@@ -4,18 +4,28 @@ A GenAI assistant (Google Gemini) that turns a person's or team's year into hone
 
 ## Features
 
-- Upload or paste journal notes, calendar exports, CSVs, project logs, and retrospectives
+- Upload or paste journal notes, calendar exports (`.ics`), CSVs, JSON project logs, and retrospectives. Uploading a file replaces the textbox content, and **Clear** empties it.
 - Insights in four groups (Patterns, Turning points, Drains and energizers, Blind spots), each with quoted evidence, a confidence level, and a plain admission when evidence is thin
-- Monthly energy view
-- Chat: ask anything about the year or challenge the conclusions
+- Monthly energy view (months without data are shown as "no data", never invented)
+- Chat: ask anything about the year or challenge the conclusions; the assistant concedes when you are right and holds its ground with evidence when you are not
 - Realistic plan for the year ahead (incorporates your chat corrections)
-- Privacy-safe shareable story that excludes any line tagged `[private]` and any listed private topics
+- Privacy-safe shareable story that excludes any line tagged `[private]` and any listed private topics, with a leak check and one automatic rewrite
+- Output language: Auto (matches your data), English, Hindi, or Hinglish
+- Copy buttons for the plan and the story
 
 ## Stack
 
 - **Static frontend (`public/`)**: HTML, CSS, and modular ES modules (`index.html`, `styles.css`, `app.js`, `state.js`, `api.js`, `render.js`, `lib.js`)
 - **Cloudflare Worker (`src/worker.js`)**: Serves static assets from `public/` and proxies `POST /api/gemini` requests to Google Gemini so the server-side API key never reaches the browser
-- **Configuration (`wrangler.jsonc`)**: Configures the Worker entry point (`src/worker.js`) and static assets binding (`./public`)
+- **Gemini model**: `gemini-3.5-flash-lite`, used for analysis (JSON mode), chat, plan, and story generation
+- **Configuration (`wrangler.jsonc`)**: Worker entry point (`src/worker.js`) and static assets binding (`./public`)
+
+## Reliability and safety
+
+- The Worker retries Gemini responses with status 429, 500, or 503 up to 3 times with a growing delay, and the UI shows a friendly message if Gemini is still busy.
+- Request bodies are limited to 500,000 bytes (HTTP 413 above that), and only the allowed model name is forwarded.
+- All model output is HTML-escaped before it is rendered.
+- The Gemini key lives only in a Cloudflare secret or in a git-ignored local file, never in the repository or the browser bundle.
 
 ## Project layout
 
@@ -29,36 +39,28 @@ public/
   render.js    DOM rendering for insights, monthly bars, chat, and outputs
   lib.js       Pure helper functions (privacy filtering, JSON parsing, clipping, escaping)
 src/
-  worker.js    Cloudflare Worker static asset server and /api/gemini proxy
+  worker.js    Cloudflare Worker static asset server and /api/gemini proxy with retry
 tests/
-  lib.test.js    Unit tests for pure helpers in public/lib.js
-  worker.test.js Unit tests for src/worker.js request handling
+  lib.test.js           Unit tests for pure helpers in public/lib.js
+  worker.test.js        Unit tests for src/worker.js request handling
+  worker.retry.test.js  Unit tests for the Gemini retry behavior
 package.json   Node module config and npm scripts
 wrangler.jsonc Cloudflare Worker and static assets configuration
 ```
 
 ## Run locally
 
-1. Create a `.dev.vars` file in the project root with your Gemini API key:
-   ```
-   GEMINI_API_KEY=your_gemini_api_key_here
-   ```
-   (Users can also optionally paste their own Gemini API key in the page header.)
-2. Start the local Worker dev server:
-   ```
-   npm run dev
-   ```
+1. In the project root, create a file named `.dev.vars` (it is git-ignored) that holds one variable named `GEMINI_API_KEY` with your Gemini key as its value.
+2. Start the local Worker dev server with `npm run dev`, then open the local URL that Wrangler prints.
+3. Optionally, a user can paste their own Gemini key in the page header instead.
 
 ## Test
 
-Run the Node unit test suite (`tests/lib.test.js` and `tests/worker.test.js`) with:
-
-```
-npm test
-```
+Run the Node unit test suite with `npm test`.
 
 ## How to try it
 
 1. Open the app in your browser.
-2. Click **Load sample data**.
-3. Click **Analyze my year**.
+2. Type or paste a few dated entries, upload a file, or click **Load sample data**.
+3. Optionally list private topics (for example `salary, health`) and choose an output language.
+4. Click **Analyze my year**, then explore the insights, ask or challenge in the chat, and build the plan and the shareable story.
