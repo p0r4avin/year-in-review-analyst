@@ -1,96 +1,220 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Year-in-Review Analyst</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <header>
-    <h1>Year-in-Review Analyst</h1>
-    <p class="status tagline">Turn your year into honest, evidence-backed reflection.</p>
-    <div class="key">
-      <label for="apiKey" class="sr-only">Optional Gemini API key</label>
-      <input id="apiKey" type="password" placeholder="Optional: your own Gemini key" size="22" autocomplete="off">
-      <button type="button" class="sec" id="saveKey" aria-label="Save Gemini API key">Save</button>
-    </div>
-  </header>
-
-  <main>
-    <!-- 1. INPUT -->
-    <section class="card" aria-labelledby="inputHeading">
-      <h2 id="inputHeading">1. Bring your year</h2>
-      <p class="hint">Paste or upload journal notes, calendar exports, expense/activity CSVs, project logs or retrospectives. Any line containing <b>[private]</b> is kept out of the shareable story.</p>
-
-      <div class="field">
-        <label for="data" class="field-label">Your year's notes and logs</label>
-        <textarea id="data" placeholder="Paste your data here..."></textarea>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Year-in-Review Analyst</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Year-in-Review Analyst</h1>
+      <p class="status tagline">
+        Turn your year into honest, evidence-backed reflection.
+      </p>
+      <div class="key">
+        <label for="apiKey" class="sr-only">Optional Gemini API key</label>
+        <input
+          id="apiKey"
+          type="password"
+          placeholder="Optional: your own Gemini key"
+          size="22"
+          autocomplete="off"
+        />
+        <button
+          type="button"
+          class="sec"
+          id="saveKey"
+          aria-label="Save Gemini API key"
+        >
+          Save
+        </button>
       </div>
+    </header>
 
-      <div class="row">
-        <div class="field-inline">
-          <label for="file" class="field-label">Upload files</label>
-          <input type="file" id="file" accept=".txt,.csv,.json,.md,.ics" multiple>
+    <main>
+      <!-- 1. INPUT -->
+      <section class="card" aria-labelledby="inputHeading">
+        <h2 id="inputHeading">1. Bring your year</h2>
+        <p class="hint">
+          Paste or upload journal notes, calendar exports, expense/activity
+          CSVs, project logs or retrospectives. Any line containing
+          <b>[private]</b> is kept out of the shareable story.
+        </p>
+
+        <div class="field">
+          <label for="data" class="field-label"
+            >Your year's notes and logs</label
+          >
+          <textarea id="data" placeholder="Paste your data here..."></textarea>
         </div>
-        <button type="button" class="sec" id="sample" aria-label="Load sample year-in-review data">Load sample data</button>
-        <span class="status" id="dataInfo" role="status" aria-live="polite"></span>
-      </div>
 
-      <div class="field row-gap">
-        <label for="privTopics" class="field-label">Private topics to never share (comma separated)</label>
-        <input id="privTopics" type="text" placeholder="Private topics to never share (comma separated), e.g. salary, breakup, health">
-      </div>
-
-      <div class="row">
-        <button type="button" id="analyze" aria-label="Analyze my year">Analyze my year</button>
-        <span class="status" id="aStatus" role="status" aria-live="polite"></span>
-      </div>
-      <div class="err" id="aErr" role="alert" aria-live="assertive"></div>
-    </section>
-
-    <!-- 2. INSIGHTS -->
-    <section class="card" id="insCard" aria-labelledby="insightsHeading" hidden>
-      <h2 id="insightsHeading">2. Insights</h2>
-      <p class="hint">Every insight cites evidence from your data and states how strong that evidence is.</p>
-      <div class="tabs" id="insTabs" role="tablist" aria-label="Insight categories"></div>
-      <div id="insBody" role="tabpanel" tabindex="0"></div>
-      <div id="monthly"></div>
-    </section>
-
-    <!-- 3. CHAT -->
-    <section class="card" id="chatCard" aria-labelledby="chatHeading" hidden>
-      <h2 id="chatHeading">3. Ask or challenge</h2>
-      <p class="hint">Try: "Which months drained me most, and why?" or "I disagree, that dip was travel, not burnout."</p>
-      <div id="chatlog" role="log" aria-live="polite" aria-label="Conversation history"></div>
-      <div class="field">
-        <label for="chatIn" class="field-label">Your question or challenge</label>
         <div class="row">
-          <input id="chatIn" type="text" placeholder="Ask anything about your year...">
-          <button type="button" id="chatSend" aria-label="Send chat message">Send</button>
+          <div class="field-inline">
+            <label for="file" class="field-label">Upload files</label>
+            <input
+              type="file"
+              id="file"
+              accept=".txt,.csv,.json,.md,.ics"
+              multiple
+            />
+          </div>
+          <button
+            type="button"
+            class="sec"
+            id="sample"
+            aria-label="Load sample year-in-review data"
+          >
+            Load sample data
+          </button>
+          <span
+            class="status"
+            id="dataInfo"
+            role="status"
+            aria-live="polite"
+          ></span>
         </div>
-      </div>
-      <div class="err" id="cErr" role="alert" aria-live="assertive"></div>
-    </section>
 
-    <!-- 4. PLAN + STORY -->
-    <section class="card" id="outCard" aria-labelledby="outHeading" hidden>
-      <h2 id="outHeading">4. Plan and story</h2>
-      <p class="hint">The plan uses all findings (including your chat corrections). The story leaves out private lines and topics.</p>
-      <div class="row">
-        <button type="button" id="planBtn" aria-label="Build plan for next year">Build plan for next year</button>
-        <button type="button" id="storyBtn" aria-label="Write shareable story">Write shareable story</button>
-        <button type="button" class="sec" id="copyBtn" aria-label="Copy plan and story output">Copy output</button>
-        <span class="status" id="oStatus" role="status" aria-live="polite"></span>
-      </div>
-      <div class="err" id="oErr" role="alert" aria-live="assertive"></div>
-      <h3 class="subhead">Plan</h3>
-      <div class="out" id="planOut">Not generated yet.</div>
-      <h3 class="subhead">Story</h3>
-      <div class="out" id="storyOut">Not generated yet.</div>
-    </section>
-  </main>
+        <div class="field row-gap">
+          <label for="privTopics" class="field-label"
+            >Private topics to never share (comma separated)</label
+          >
+          <input
+            id="privTopics"
+            type="text"
+            placeholder="Private topics to never share (comma separated), e.g. salary, breakup, health"
+          />
+        </div>
 
-  <script type="module" src="app.js"></script>
-</body>
+        <div class="row">
+          <button type="button" id="analyze" aria-label="Analyze my year">
+            Analyze my year
+          </button>
+          <div class="field-inline">
+            <label for="outLang" class="field-label">Output language</label>
+            <select id="outLang">
+              <option value="auto" selected>Auto (match my data)</option>
+              <option value="english">English</option>
+              <option value="hindi">Hindi (Devanagari)</option>
+              <option value="hinglish">Hinglish</option>
+            </select>
+          </div>
+          <span
+            class="status"
+            id="aStatus"
+            role="status"
+            aria-live="polite"
+          ></span>
+        </div>
+        <div class="err" id="aErr" role="alert" aria-live="assertive"></div>
+      </section>
+
+      <!-- 2. INSIGHTS -->
+      <section
+        class="card"
+        id="insCard"
+        aria-labelledby="insightsHeading"
+        hidden
+      >
+        <h2 id="insightsHeading">2. Insights</h2>
+        <p class="hint">
+          Every insight cites evidence from your data and states how strong that
+          evidence is.
+        </p>
+        <div
+          class="tabs"
+          id="insTabs"
+          role="tablist"
+          aria-label="Insight categories"
+        ></div>
+        <div id="insBody" role="tabpanel" tabindex="0"></div>
+        <div id="monthly"></div>
+      </section>
+
+      <!-- 3. CHAT -->
+      <section class="card" id="chatCard" aria-labelledby="chatHeading" hidden>
+        <h2 id="chatHeading">3. Ask or challenge</h2>
+        <p class="hint">
+          Try: "Which months drained me most, and why?" or "I disagree, that dip
+          was travel, not burnout."
+        </p>
+        <div
+          id="chatlog"
+          role="log"
+          aria-live="polite"
+          aria-label="Conversation history"
+        ></div>
+        <div class="field">
+          <label for="chatIn" class="field-label"
+            >Your question or challenge</label
+          >
+          <div class="row">
+            <input
+              id="chatIn"
+              type="text"
+              placeholder="Ask anything about your year..."
+            />
+            <button type="button" id="chatSend" aria-label="Send chat message">
+              Send
+            </button>
+          </div>
+        </div>
+        <div class="err" id="cErr" role="alert" aria-live="assertive"></div>
+      </section>
+
+      <!-- 4. PLAN + STORY -->
+      <section class="card" id="outCard" aria-labelledby="outHeading" hidden>
+        <h2 id="outHeading">4. Plan and story</h2>
+        <p class="hint">
+          The plan uses all findings (including your chat corrections). The
+          story leaves out private lines and topics.
+        </p>
+        <div class="row">
+          <button
+            type="button"
+            id="planBtn"
+            aria-label="Build plan for next year"
+          >
+            Build plan for next year
+          </button>
+          <button
+            type="button"
+            id="storyBtn"
+            aria-label="Write shareable story"
+          >
+            Write shareable story
+          </button>
+          <button
+            type="button"
+            class="sec"
+            id="copyPlanBtn"
+            aria-label="Copy generated plan"
+          >
+            Copy plan
+          </button>
+          <button
+            type="button"
+            class="sec"
+            id="copyStoryBtn"
+            aria-label="Copy generated story"
+          >
+            Copy story
+          </button>
+          <span
+            class="status"
+            id="oStatus"
+            role="status"
+            aria-live="polite"
+          ></span>
+        </div>
+        <div class="err" id="oErr" role="alert" aria-live="assertive"></div>
+        <h3 class="subhead">Plan</h3>
+        <div class="out" id="planOut">Not generated yet.</div>
+        <h3 class="subhead">Story</h3>
+        <div class="out" id="storyOut">Not generated yet.</div>
+      </section>
+    </main>
+
+    <script type="module" src="app.js"></script>
+  </body>
 </html>
